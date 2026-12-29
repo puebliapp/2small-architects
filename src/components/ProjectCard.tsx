@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -220,24 +220,19 @@ export default function ProjectCard({ project, isExpanded, isHidden, onClose }: 
                             </div>
 
                             <div className={styles.textContent}>
-                                <div
-                                    className={styles.description}
-                                    dangerouslySetInnerHTML={{ __html: project.description || '' }}
-                                />
-                                {project.description2 && (
-                                    <div
-                                        className={styles.description}
-                                        style={{ marginTop: '1rem' }}
-                                        dangerouslySetInnerHTML={{ __html: project.description2 }}
-                                    />
-                                )}
-                                {project.description3 && (
-                                    <div
-                                        className={styles.description}
-                                        style={{ marginTop: '1rem' }}
-                                        dangerouslySetInnerHTML={{ __html: project.description3 }}
-                                    />
-                                )}
+                                {[project.description, project.description2, project.description3]
+                                    .filter((text): text is string => !!text?.trim())
+                                    .map((text, index) => (
+                                        <Fragment key={index}>
+                                            {index > 0 && (
+                                                <div className={styles.languageDivider} aria-hidden="true">-.-</div>
+                                            )}
+                                            <div
+                                                className={styles.description}
+                                                dangerouslySetInnerHTML={{ __html: text }}
+                                            />
+                                        </Fragment>
+                                    ))}
 
                                 {project.pressLink && (
                                     <div className={styles.press}>

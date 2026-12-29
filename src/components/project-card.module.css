@@ -171,6 +171,15 @@
     margin-bottom: 1.5rem;
 }
 
+/* "-.-" between the languages of a project description */
+.languageDivider {
+    margin: 1rem 0;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    font-weight: 500;
+    color: #000;
+}
+
 .press {
     margin-top: 3rem;
     border-top: 1px solid transparent;
