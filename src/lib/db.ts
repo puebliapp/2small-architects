@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { sql } from '@vercel/postgres';
 
 export async function createTable() {
@@ -105,12 +106,48 @@ export async function getTeamMembers() {
   }
 }
 
-export async function getSiteSettings() {
+export interface SiteSettings {
+  id: string;
+  logoUrl: string | null;
+  primaryColor: string | null;
+  faviconUrl: string | null;
+}
+
+// Creates the settings table, its columns and its single row if any of them is missing.
+// Safe to run repeatedly: it never touches existing values.
+export async function ensureSiteSettings() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS site_settings (
+      id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+      logo_url TEXT,
+      updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
+  `;
+  await sql`
+    ALTER TABLE site_settings
+    ADD COLUMN IF NOT EXISTS primary_color TEXT,
+    ADD COLUMN IF NOT EXISTS favicon_url TEXT;
+  `;
+  await sql`
+    INSERT INTO site_settings (logo_url)
+    SELECT NULL WHERE NOT EXISTS (SELECT 1 FROM site_settings)
+  `;
+}
+
+// Cached per request: the layout, the footer and the dashboard all need it
+export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
   try {
-    const { rows } = await sql`SELECT id, logo_url as "logoUrl" FROM site_settings LIMIT 1`;
-    return rows[0] as { id: string, logoUrl: string | null };
+    // SELECT * so this keeps working before the newer columns exist
+    const { rows } = await sql`SELECT * FROM site_settings LIMIT 1`;
+    const row = rows[0];
+    return {
+      id: row?.id ?? '',
+      logoUrl: row?.logo_url ?? null,
+      primaryColor: row?.primary_color ?? null,
+      faviconUrl: row?.favicon_url ?? null
+    };
   } catch (e) {
     console.error("DB Error fetching settings:", e);
-    return { id: '', logoUrl: null };
+    return { id: '', logoUrl: null, primaryColor: null, faviconUrl: null };
   }
-}
+});

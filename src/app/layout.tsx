@@ -7,24 +7,31 @@ import { UIProvider } from "@/context/UIContext";
 import AboutDrawer from "@/components/AboutDrawer";
 import CustomCursor from "@/components/CustomCursor";
 import ContactButton from "@/components/ContactButton";
-import { getTeamMembers } from "@/lib/db";
+import { getSiteSettings, getTeamMembers } from "@/lib/db";
+import { DEFAULT_PRIMARY_COLOR, normalizeHexColor } from "@/lib/theme";
 
 const manrope = Manrope({ subsets: ["latin"] });
 
-export const metadata: Metadata = {
-  title: "2 Small Architects",
-  description: "Portfolio of 2 Small Architects",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { faviconUrl } = await getSiteSettings();
+
+  return {
+    title: "2 Small Architects",
+    description: "Portfolio of 2 Small Architects",
+    icons: { icon: faviconUrl || "/favicon.ico" },
+  };
+}
 
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const teamMembers = await getTeamMembers();
+  const [teamMembers, settings] = await Promise.all([getTeamMembers(), getSiteSettings()]);
+  const primaryColor = normalizeHexColor(settings.primaryColor) ?? DEFAULT_PRIMARY_COLOR;
 
   return (
-    <html lang="en">
+    <html lang="en" style={{ "--primary": primaryColor } as React.CSSProperties}>
       <body className={manrope.className}>
         <UIProvider>
           <CustomCursor />

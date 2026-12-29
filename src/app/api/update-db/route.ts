@@ -1,7 +1,13 @@
 import { sql } from '@vercel/postgres';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { SESSION_COOKIE, isValidSession } from '@/lib/auth';
+import { ensureSiteSettings } from '@/lib/db';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+    if (!(await isValidSession(request.cookies.get(SESSION_COOKIE)?.value))) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     try {
         // Ensure UUID extension exists
         await sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp";`;
@@ -35,20 +41,7 @@ export async function GET() {
             );
         `;
 
-        // Create site_settings table
-        await sql`
-            CREATE TABLE IF NOT EXISTS site_settings (
-                id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
-                logo_url TEXT,
-                updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-            );
-        `;
-
-        // Ensure there is at least one row in site_settings
-        const settingsCount = await sql`SELECT count(*) FROM site_settings`;
-        if (parseInt(settingsCount.rows[0].count) === 0) {
-            await sql`INSERT INTO site_settings (logo_url) VALUES (NULL)`;
-        }
+        await ensureSiteSettings();
 
         return NextResponse.json({ message: 'Database updated successfully (team_members and site_settings confirmed)' });
     } catch (error) {

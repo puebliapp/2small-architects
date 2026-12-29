@@ -78,7 +78,7 @@
     font-size: 1rem;
     /* 16px approx */
     font-weight: 500;
-    color: #2b5bf5;
+    color: var(--primary);
     /* Blue title as per Screenshot (Vivienda familiar) */
     margin-bottom: 0.2rem;
     letter-spacing: -0.01em;

@@ -18,7 +18,11 @@ export default async function Dashboard() {
                 <h1>Dashboard</h1>
             </header>
 
-            <SiteSettingsForm currentLogo={settings?.logoUrl} />
+            <SiteSettingsForm
+                currentLogo={settings.logoUrl}
+                currentColor={settings.primaryColor}
+                currentFavicon={settings.faviconUrl}
+            />
 
             <PeopleManager initialMembers={teamMembers} />
 

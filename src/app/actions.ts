@@ -2,6 +2,17 @@
 import { sql } from '@vercel/postgres';
 import { put } from '@vercel/blob';
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
+import { SESSION_COOKIE, isValidSession } from '@/lib/auth';
+import { ensureSiteSettings } from '@/lib/db';
+import { normalizeHexColor } from '@/lib/theme';
+
+const SESSION_ERROR = 'La sesión ha caducado. Vuelve a iniciar sesión.';
+
+// Server actions are public endpoints: each one has to check the session itself
+async function isAdmin() {
+    return isValidSession(cookies().get(SESSION_COOKIE)?.value);
+}
 
 
 function slugify(text: string) {
@@ -15,6 +26,8 @@ function slugify(text: string) {
 }
 
 export async function createProject(formData: FormData) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     const title = formData.get('title') as string;
     const slug = slugify(title); // Automated
     const location = formData.get('location') as string;
@@ -81,6 +94,8 @@ export async function createProject(formData: FormData) {
 }
 
 export async function updateProject(id: string, formData: FormData) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     const title = formData.get('title') as string;
     const slug = slugify(title); // Maintain automated slug sync
     const location = formData.get('location') as string;
@@ -156,6 +171,8 @@ export async function updateProject(id: string, formData: FormData) {
 }
 
 export async function deleteProject(id: string) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     try {
         await sql`DELETE FROM projects WHERE id = ${id}`;
         revalidatePath('/admin/dashboard');
@@ -168,6 +185,8 @@ export async function deleteProject(id: string) {
 }
 
 export async function removeImageFromProject(id: string, imageUrl: string) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     try {
         await sql`UPDATE projects SET images = array_remove(images, ${imageUrl}) WHERE id = ${id}`;
         // Sync cover image if it was the removed one
@@ -183,6 +202,8 @@ export async function removeImageFromProject(id: string, imageUrl: string) {
 }
 
 export async function updateSiteLogo(formData: FormData) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     const logoFile = formData.get('logoFile') as File;
 
     if (!logoFile || logoFile.size === 0) {
@@ -206,7 +227,62 @@ export async function updateSiteLogo(formData: FormData) {
     }
 }
 
+export async function updatePrimaryColor(formData: FormData) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
+    const color = normalizeHexColor(formData.get('primaryColor'));
+    if (!color) {
+        return { success: false, error: 'Color no válido. Usa el formato #RRGGBB, por ejemplo #2C67FF' };
+    }
+
+    try {
+        await ensureSiteSettings();
+        await sql`UPDATE site_settings SET primary_color = ${color}`;
+
+        revalidatePath('/', 'layout');
+        return { success: true };
+    } catch (e) {
+        console.error('Primary color update failed', e);
+        return { success: false, error: String(e) };
+    }
+}
+
+const MAX_FAVICON_SIZE = 1024 * 1024;
+const FAVICON_EXTENSIONS = /\.(png|svg|ico)$/i;
+
+export async function updateSiteFavicon(formData: FormData) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
+    const file = formData.get('faviconFile') as File;
+    if (!file || !file.size) {
+        return { success: false, error: 'No se ha seleccionado ningún archivo' };
+    }
+    if (!FAVICON_EXTENSIONS.test(file.name)) {
+        return { success: false, error: 'El favicon debe ser un archivo PNG, SVG o ICO' };
+    }
+    if (file.size > MAX_FAVICON_SIZE) {
+        return { success: false, error: 'El favicon no puede pesar más de 1 MB' };
+    }
+
+    try {
+        await ensureSiteSettings();
+        const blob = await put(file.name, file, {
+            access: 'public',
+            addRandomSuffix: true
+        });
+        await sql`UPDATE site_settings SET favicon_url = ${blob.url}`;
+
+        revalidatePath('/', 'layout');
+        return { success: true };
+    } catch (e) {
+        console.error('Favicon update failed', e);
+        return { success: false, error: String(e) };
+    }
+}
+
 export async function updateProjectsOrder(projectIds: string[]) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     try {
         // Update each project's sort_order based on its index in the array
         const updates = projectIds.map((id, index) =>
@@ -225,6 +301,8 @@ export async function updateProjectsOrder(projectIds: string[]) {
 }
 
 export async function updateGalleryOrder(projectId: string, imageUrls: string[]) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     try {
         await sql`UPDATE projects SET images = ${imageUrls as any} WHERE id = ${projectId}`;
         // Automatically sync project_image to the first one in the new order
@@ -243,6 +321,8 @@ export async function updateGalleryOrder(projectId: string, imageUrls: string[])
 
 // Team Members Actions
 export async function createTeamMember(formData: FormData) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     const name = formData.get('name') as string;
     const description_es = formData.get('description_es') as string;
     const description_en = formData.get('description_en') as string;
@@ -262,6 +342,8 @@ export async function createTeamMember(formData: FormData) {
 }
 
 export async function updateTeamMember(id: string, formData: FormData) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     const name = formData.get('name') as string;
     const description_es = formData.get('description_es') as string;
     const description_en = formData.get('description_en') as string;
@@ -282,6 +364,8 @@ export async function updateTeamMember(id: string, formData: FormData) {
 }
 
 export async function deleteTeamMember(id: string) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     try {
         await sql`DELETE FROM team_members WHERE id = ${id}`;
         revalidatePath('/admin/dashboard');
@@ -294,6 +378,8 @@ export async function deleteTeamMember(id: string) {
 }
 
 export async function updateTeamOrder(ids: string[]) {
+    if (!(await isAdmin())) return { success: false, error: SESSION_ERROR };
+
     try {
         const updates = ids.map((id, index) =>
             sql`UPDATE team_members SET sort_order = ${index} WHERE id = ${id}`

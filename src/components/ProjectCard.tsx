@@ -227,14 +227,14 @@ export default function ProjectCard({ project, isExpanded, isHidden, onClose }: 
                                 {project.description2 && (
                                     <div
                                         className={styles.description}
-                                        style={{ opacity: 0.3, marginTop: '1rem' }}
+                                        style={{ marginTop: '1rem' }}
                                         dangerouslySetInnerHTML={{ __html: project.description2 }}
                                     />
                                 )}
                                 {project.description3 && (
                                     <div
                                         className={styles.description}
-                                        style={{ opacity: 0.3, marginTop: '1rem' }}
+                                        style={{ marginTop: '1rem' }}
                                         dangerouslySetInnerHTML={{ __html: project.description3 }}
                                     />
                                 )}
